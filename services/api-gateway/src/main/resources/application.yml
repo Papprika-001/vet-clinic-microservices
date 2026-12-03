@@ -1,0 +1,18 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+gateway:
+  routes:
+    catalog: ${CATALOG_SERVICE_URL:http://localhost:8081}
+    patient: ${PATIENT_SERVICE_URL:http://localhost:8082}
+    appointment: ${APPOINTMENT_SERVICE_URL:http://localhost:8083}
+    billing: ${BILLING_SERVICE_URL:http://localhost:8084}
+    notification: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
+
+logging:
+  level:
+    ru.vetclinic: INFO
