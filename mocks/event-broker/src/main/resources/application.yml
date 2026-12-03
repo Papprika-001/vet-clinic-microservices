@@ -1,0 +1,23 @@
+server:
+  port: 8089
+
+spring:
+  application:
+    name: event-broker
+
+broker:
+  subscribers:
+    vet.payments:
+      - ${APPOINTMENT_EVENTS_URL:http://localhost:8083/internal/events/payments}
+      - ${NOTIFICATION_EVENTS_URL:http://localhost:8085/internal/events}
+    vet.appointments:
+      - ${NOTIFICATION_EVENTS_URL:http://localhost:8085/internal/events}
+      - ${PATIENT_EVENTS_URL:http://localhost:8082/internal/events/appointments}
+    vet.billing.commands:
+      - ${BILLING_EVENTS_URL:http://localhost:8084/internal/events/commands}
+    vet.medical:
+      - ${NOTIFICATION_EVENTS_URL:http://localhost:8085/internal/events}
+
+logging:
+  level:
+    ru.vetclinic: INFO
