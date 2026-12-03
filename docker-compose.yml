@@ -1,0 +1,94 @@
+services:
+  event-broker:
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /app
+    volumes:
+      - ./mocks/event-broker:/app
+      - maven_cache:/root/.m2
+    command: mvn spring-boot:run
+    ports:
+      - "8089:8089"
+    environment:
+      APPOINTMENT_EVENTS_URL: http://appointment-service:8083/internal/events/payments
+      NOTIFICATION_EVENTS_URL: http://notification-service:8085/internal/events
+      PATIENT_EVENTS_URL: http://patient-service:8082/internal/events/appointments
+      BILLING_EVENTS_URL: http://billing-service:8084/internal/events/commands
+
+  clinic-catalog-service:
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /app
+    volumes:
+      - ./services/clinic-catalog-service:/app
+      - maven_cache:/root/.m2
+    command: mvn spring-boot:run
+    ports:
+      - "8081:8081"
+
+  patient-service:
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /app
+    volumes:
+      - ./services/patient-service:/app
+      - maven_cache:/root/.m2
+    command: mvn spring-boot:run
+    ports:
+      - "8082:8082"
+    environment:
+      CATALOG_SERVICE_URL: http://clinic-catalog-service:8081
+      EVENT_BROKER_URL: http://event-broker:8089
+
+  billing-service:
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /app
+    volumes:
+      - ./services/billing-service:/app
+      - maven_cache:/root/.m2
+    command: mvn spring-boot:run
+    ports:
+      - "8084:8084"
+    environment:
+      EVENT_BROKER_URL: http://event-broker:8089
+
+  notification-service:
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /app
+    volumes:
+      - ./services/notification-service:/app
+      - maven_cache:/root/.m2
+    command: mvn spring-boot:run
+    ports:
+      - "8085:8085"
+
+  appointment-service:
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /app
+    volumes:
+      - ./services/appointment-service:/app
+      - maven_cache:/root/.m2
+    command: mvn spring-boot:run
+    ports:
+      - "8083:8083"
+    environment:
+      PATIENT_SERVICE_URL: http://patient-service:8082
+      CATALOG_SERVICE_URL: http://clinic-catalog-service:8081
+      BILLING_SERVICE_URL: http://billing-service:8084
+      EVENT_BROKER_URL: http://event-broker:8089
+
+  api-gateway:
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /app
+    volumes:
+      - ./services/api-gateway:/app
+      - maven_cache:/root/.m2
+    command: mvn spring-boot:run
+    ports:
+      - "8080:8080"
+    environment:
+      CATALOG_SERVICE_URL: http://clinic-catalog-service:8081
+      PATIENT_SERVICE_URL: http://patient-service:8082
+      APPOINTMENT_SERVICE_URL: http://appointment-service:8083
+      BILLING_SERVICE_URL: http://billing-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
+
+volumes:
+  maven_cache:
