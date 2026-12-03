@@ -1,0 +1,22 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: patient-service
+  datasource:
+    url: jdbc:h2:mem:patient_db;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+services:
+  catalog-url: ${CATALOG_SERVICE_URL:http://localhost:8081}
+  broker-url: ${EVENT_BROKER_URL:http://localhost:8089}
+
+logging:
+  level:
+    ru.vetclinic: INFO
