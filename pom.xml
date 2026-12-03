@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>ru.vetclinic</groupId>
+    <artifactId>vet-clinic-microservices</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>vet-clinic-microservices</name>
+    <description>Лабораторная работа №4: микросервисная система ветеринарной клиники</description>
+
+    <modules>
+        <module>mocks/event-broker</module>
+        <module>services/clinic-catalog-service</module>
+        <module>services/patient-service</module>
+        <module>services/appointment-service</module>
+        <module>services/billing-service</module>
+        <module>services/notification-service</module>
+        <module>services/api-gateway</module>
+    </modules>
+</project>
