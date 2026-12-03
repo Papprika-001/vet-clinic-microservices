@@ -1,0 +1,39 @@
+{
+  "mappings": [
+    {
+      "name": "External Payment Gateway - Create Payment",
+      "request": {
+        "method": "POST",
+        "urlPath": "/external/yookassa/v3/payments"
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "externalPaymentId": "yk_mock_2e9f8a1b7c3d",
+          "status": "PENDING",
+          "confirmationUrl": "https://pay.vetclinic.ru/mock-checkout/yk_mock_2e9f8a1b7c3d"
+        }
+      }
+    },
+    {
+      "name": "External Payment Gateway - Refund Payment",
+      "request": {
+        "method": "POST",
+        "urlPath": "/external/yookassa/v3/refunds"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "refundId": "rf_mock_99887766",
+          "status": "SUCCEEDED"
+        }
+      }
+    }
+  ]
+}
