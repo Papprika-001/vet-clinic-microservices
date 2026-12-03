@@ -205,3 +205,69 @@
 * [`api/proto/clinic_catalog.proto`](api/proto/clinic_catalog.proto) — `GetServiceAndVetSlot`, `GetVeterinarian`
 * [`api/proto/patient.proto`](api/proto/patient.proto) — `VerifyPetOwnership`
 * [`api/proto/billing.proto`](api/proto/billing.proto) — `CreatePrepayment`
+
+# Реализация микросервисов
+
+## Выбор стека технологий
+* **Язык и фреймворк:** Java 17 + **Spring Boot 3.2.5** (`spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `spring-boot-starter-test`). Обоснование: единый корпоративный стек, встроенный `RestClient` для синхронных вызовов, удобный `@RestControllerAdvice` для единой модели ошибок RFC 7807 (`application/problem+json`) и встроенное логирование **SLF4J + Logback**.
+* **Хранилище данных:** изолированная **H2 in-memory БД** в каждом сервисе (`catalog_db`, `patient_db`, `appointment_db`, `billing_db`, `notification_db`) — позволяет запускать и тестировать систему локально без ручной установки PostgreSQL, сохраняя принцип Database-per-Service.
+* **Логирование:** во всех сервисах подключён стандартный для Spring Boot логгер **SLF4J (`org.slf4j.Logger` / `LoggerFactory`)**, который выводит в консоль трассировку входящих запросов, межсервисных вызовов, событий брокера и шагов компенсации Саги.
+* **Тестирование:** тестирование и демонстрация выполняются через **Postman** (`postman/vet-clinic-lab4.postman_collection.json`).
+
+## Реализованные сервисы и компоненты
+
+| Сервис / Модуль | Порт | Путь | Назначение |
+| :--- | :-: | :--- | :--- |
+| `api-gateway` | `8080` | `services/api-gateway` | Единая точка входа, маршрутизация `/api/v1/*`, мок проверки JWT (`Bearer demo-owner-token`, `demo-vet-token`). |
+| `clinic-catalog-service` | `8081` | `services/clinic-catalog-service` | Справочник услуг, ветеринаров, расписание и валидация слота (H2 `catalog_db`). |
+| `patient-service` | `8082` | `services/patient-service` | Питомцы, проверка владельца, электронные медкарты (H2 `patient_db`). |
+| `appointment-service` | `8083` | `services/appointment-service` | Онлайн-запись, удержание слотов, оркестратор Саги и компенсации (H2 `appointment_db`). |
+| `billing-service` | `8084` | `services/billing-service` | Счета, предоплата, обработка вебхуков и возвраты (H2 `billing_db`). |
+| `notification-service` | `8085` | `services/notification-service` | Асинхронные SMS/Email-уведомления по событиям (H2 `notification_db`). |
+| `event-broker` (мок) | `8089` | `mocks/event-broker` | In-memory брокер событий (замена Kafka для локального запуска) с журналом `GET /events`. |
+| WireMock stub (мок) | — | `mocks/wiremock` | Конфигурация заглушки внешнего платёжного шлюза. |
+
+## Что работает реально, а что через моки
+* **Реальные межсервисные синхронные вызовы (HTTP REST по `/internal/v1/...`):**
+  1. `appointment-service` → `patient-service` (`GET /internal/v1/pets/{petId}/verify`)
+  2. `appointment-service` → `clinic-catalog-service` (`GET /internal/v1/catalog/validate-slot`)
+  3. `appointment-service` → `billing-service` (`POST /internal/v1/payments`)
+  4. `patient-service` → `clinic-catalog-service` (`GET /internal/v1/catalog/veterinarians/{vetId}`)
+* **Асинхронные взаимодействия (через in-memory мок-брокер `mocks/event-broker`):**
+  1. `billing-service` → `appointment-service` (`vet.payments`: `payment.completed`, `payment.failed`)
+  2. `appointment-service` → `notification-service` и `patient-service` (`vet.appointments`: `appointment.confirmed`, `appointment.cancelled`, `appointment.expired`)
+  3. `appointment-service` → `billing-service` (`vet.billing.commands`: `billing.refund.requested`)
+  4. `billing-service` → `notification-service` (`vet.payments`: `payment.refunded`)
+  5. `patient-service` → `notification-service` (`vet.medical`: `medical.record.created`)
+* **Моки внешней инфраструктуры:** Keycloak (мок проверки `Bearer`-токена в `api-gateway`), Redis (потокобезопасная `ConcurrentHashMap` блокировок слотов в `appointment-service`), ЮKassa (имитация вебхука + стаб WireMock), SMS-провайдер (логирование в `notification-service`).
+
+## Инструкция по запуску и проверке
+
+### Вариант 1: Локальный запуск через Maven (рекомендуется, Docker не нужен)
+Требуются **Java 17+** и **Maven 3.8+** (либо запуск классов `*Application` прямо из IntelliJ IDEA).
+
+1. **Прогнать все unit- и интеграционные тесты одной командой из корня репозитория:**
+   ```bash
+   mvn test
+   ```
+2. **Запустить сервисы** (в отдельных терминалах или через вкладку *Services* в IntelliJ IDEA):
+   ```bash
+   mvn -f mocks/event-broker/pom.xml spring-boot:run
+   mvn -f services/clinic-catalog-service/pom.xml spring-boot:run
+   mvn -f services/patient-service/pom.xml spring-boot:run
+   mvn -f services/billing-service/pom.xml spring-boot:run
+   mvn -f services/notification-service/pom.xml spring-boot:run
+   mvn -f services/appointment-service/pom.xml spring-boot:run
+   mvn -f services/api-gateway/pom.xml spring-boot:run
+   ```
+
+### Вариант 2: Запуск через Docker Compose
+```bash
+docker compose up
+```
+
+### Проверка сценариев через Postman
+1. Импортируйте файл [`postman/vet-clinic-lab4.postman_collection.json`](postman/vet-clinic-lab4.postman_collection.json) в Postman (*Import → выбрать JSON*).
+2. Последовательно выполните запросы в папке **«1. Happy Path»**.
+3. Выполните папки **«2. Сценарий сбоя №1»**, **«3. Сценарий сбоя №2»** и **«4. Проверка идемпотентности и ошибок»**.
+4. Подробное описание всех шагов и ожидаемых ответов приведено в [`docs/demo-scenarios.md`](docs/demo-scenarios.md).
