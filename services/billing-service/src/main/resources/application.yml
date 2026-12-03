@@ -1,0 +1,21 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: billing-service
+  datasource:
+    url: jdbc:h2:mem:billing_db;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+services:
+  broker-url: ${EVENT_BROKER_URL:http://localhost:8089}
+
+logging:
+  level:
+    ru.vetclinic: INFO
