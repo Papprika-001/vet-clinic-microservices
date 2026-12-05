@@ -227,24 +227,24 @@
 | `event-broker` (мок) | `8089` | `mocks/event-broker` | In-memory брокер событий (замена Kafka для локального запуска) с журналом `GET /events`. |
 | WireMock stub (мок) | — | `mocks/wiremock` | Конфигурация заглушки внешнего платёжного шлюза. |
 
-## Что работает реально, а что через моки
+## Сервисы и моки
 * **Реальные межсервисные синхронные вызовы (HTTP REST по `/internal/v1/...`):**
-  1. `appointment-service` → `patient-service` (`GET /internal/v1/pets/{petId}/verify`)
-  2. `appointment-service` → `clinic-catalog-service` (`GET /internal/v1/catalog/validate-slot`)
-  3. `appointment-service` → `billing-service` (`POST /internal/v1/payments`)
-  4. `patient-service` → `clinic-catalog-service` (`GET /internal/v1/catalog/veterinarians/{vetId}`)
+  - `appointment-service` → `patient-service` (`GET /internal/v1/pets/{petId}/verify`)
+  - `appointment-service` → `clinic-catalog-service` (`GET /internal/v1/catalog/validate-slot`)
+  - `appointment-service` → `billing-service` (`POST /internal/v1/payments`)
+  - `patient-service` → `clinic-catalog-service` (`GET /internal/v1/catalog/veterinarians/{vetId}`)
 * **Асинхронные взаимодействия (через in-memory мок-брокер `mocks/event-broker`):**
-  1. `billing-service` → `appointment-service` (`vet.payments`: `payment.completed`, `payment.failed`)
-  2. `appointment-service` → `notification-service` и `patient-service` (`vet.appointments`: `appointment.confirmed`, `appointment.cancelled`, `appointment.expired`)
-  3. `appointment-service` → `billing-service` (`vet.billing.commands`: `billing.refund.requested`)
-  4. `billing-service` → `notification-service` (`vet.payments`: `payment.refunded`)
-  5. `patient-service` → `notification-service` (`vet.medical`: `medical.record.created`)
+  - `billing-service` → `appointment-service` (`vet.payments`: `payment.completed`, `payment.failed`)
+  - `appointment-service` → `notification-service` и `patient-service` (`vet.appointments`: `appointment.confirmed`, `appointment.cancelled`, `appointment.expired`)
+  - `appointment-service` → `billing-service` (`vet.billing.commands`: `billing.refund.requested`)
+  - `billing-service` → `notification-service` (`vet.payments`: `payment.refunded`)
+  - `patient-service` → `notification-service` (`vet.medical`: `medical.record.created`)
 * **Моки внешней инфраструктуры:** Keycloak (мок проверки `Bearer`-токена в `api-gateway`), Redis (потокобезопасная `ConcurrentHashMap` блокировок слотов в `appointment-service`), ЮKassa (имитация вебхука + стаб WireMock), SMS-провайдер (логирование в `notification-service`).
 
 ## Инструкция по запуску и проверке
 
 ### Вариант 1: Локальный запуск через Maven (рекомендуется, Docker не нужен)
-Требуются **Java 17+** и **Maven 3.8+** (либо запуск классов `*Application` прямо из IntelliJ IDEA).
+Требуются **Java 17+** и **Maven 3.8+**.
 
 1. **Прогнать все unit- и интеграционные тесты одной командой из корня репозитория:**
    ```bash
@@ -267,7 +267,7 @@ docker compose up
 ```
 
 ### Проверка сценариев через Postman
-1. Импортируйте файл [`postman/vet-clinic-lab4.postman_collection.json`](postman/vet-clinic-lab4.postman_collection.json) в Postman (*Import → выбрать JSON*).
+1. Импортируйте файл [`postman/vet-clinic-lab4.postman_collection.json`](postman/vet-clinic-lab4.postman_collection.json) в Postman.
 2. Последовательно выполните запросы в папке **«1. Happy Path»**.
 3. Выполните папки **«2. Сценарий сбоя №1»**, **«3. Сценарий сбоя №2»** и **«4. Проверка идемпотентности и ошибок»**.
 4. Подробное описание всех шагов и ожидаемых ответов приведено в [`docs/demo-scenarios.md`](docs/demo-scenarios.md).
