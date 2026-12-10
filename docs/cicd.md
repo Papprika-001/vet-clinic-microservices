@@ -75,4 +75,4 @@
 
 * **Опубликованные образы в GHCR:**
 
-https://vk.ru/away.php?to=https%3A%2F%2Fgithub.com%2FPapprika-001%3Ftab%3Dpackages&utf=1
+https://github.com/Papprika-001/vet-clinic-microservices/pkgs/container/vet-clinic-microservices%2Fclinic-catalog-service
