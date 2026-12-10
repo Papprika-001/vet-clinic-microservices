@@ -15,9 +15,6 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  # ============================================================================
-  # Этап 1: Линтинг OpenAPI-спецификаций (Contract Validation)
-  # ============================================================================
   openapi-lint:
     name: OpenAPI Lint
     runs-on: ubuntu-latest
@@ -33,9 +30,6 @@ jobs:
       - name: Lint OpenAPI specs with Redocly CLI
         run: npx --yes @redocly/cli@latest lint api/*-service.yaml
 
-  # ============================================================================
-  # Этап 2: Сборка и тестирование всех 6 микросервисов (Matrix + кэш Maven)
-  # ============================================================================
   build-and-test:
     name: Build & Test (${{ matrix.service }})
     runs-on: ubuntu-latest
@@ -77,9 +71,6 @@ jobs:
           path: services/${{ matrix.service }}/target/surefire-reports/
           if-no-files-found: ignore
 
-  # ============================================================================
-  # Этап 3 (CD): Сборка Docker-образов и публикация в GitHub Container Registry
-  # ============================================================================
   docker-package-and-publish:
     name: Docker Build & Push (${{ matrix.service }})
     runs-on: ubuntu-latest
@@ -129,9 +120,6 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-  # ============================================================================
-  # Этап 4 (CD): Smoke-деплой в тестовое окружение прямо на раннере
-  # ============================================================================
   deploy-staging-smoke:
     name: Staging Smoke Deploy
     runs-on: ubuntu-latest
