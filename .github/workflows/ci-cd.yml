@@ -1,0 +1,169 @@
+name: Vet Clinic CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  # ============================================================================
+  # Этап 1: Линтинг OpenAPI-спецификаций (Contract Validation)
+  # ============================================================================
+  openapi-lint:
+    name: OpenAPI Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Lint OpenAPI specs with Redocly CLI
+        run: npx --yes @redocly/cli@latest lint api/*-service.yaml
+
+  # ============================================================================
+  # Этап 2: Сборка и тестирование всех 6 микросервисов (Matrix + кэш Maven)
+  # ============================================================================
+  build-and-test:
+    name: Build & Test (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - clinic-catalog-service
+          - patient-service
+          - appointment-service
+          - billing-service
+          - notification-service
+          - api-gateway
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17 with Maven cache
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build (compile)
+        run: mvn -B -f services/${{ matrix.service }}/pom.xml test-compile
+
+      - name: Run Unit & Integration Tests
+        run: mvn -B -f services/${{ matrix.service }}/pom.xml test
+
+      - name: Package JAR
+        run: mvn -B -f services/${{ matrix.service }}/pom.xml package -DskipTests
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.service }}
+          path: services/${{ matrix.service }}/target/surefire-reports/
+          if-no-files-found: ignore
+
+  # ============================================================================
+  # Этап 3 (CD): Сборка Docker-образов и публикация в GitHub Container Registry
+  # ============================================================================
+  docker-package-and-publish:
+    name: Docker Build & Push (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    needs: [ openapi-lint, build-and-test ]
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - clinic-catalog-service
+          - patient-service
+          - appointment-service
+          - billing-service
+          - notification-service
+          - api-gateway
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags & labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.service }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+
+      - name: Build and push Docker image (with GHA layer cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/${{ matrix.service }}
+          file: ./services/${{ matrix.service }}/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  # ============================================================================
+  # Этап 4 (CD): Smoke-деплой в тестовое окружение прямо на раннере
+  # ============================================================================
+  deploy-staging-smoke:
+    name: Staging Smoke Deploy
+    runs-on: ubuntu-latest
+    needs: [ docker-package-and-publish ]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    steps:
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull and run clinic-catalog-service container
+        run: |
+          IMAGE=$(echo "${{ env.REGISTRY }}/${{ github.repository }}/clinic-catalog-service:latest" | tr '[:upper:]' '[:lower:]')
+          docker pull "$IMAGE"
+          docker run -d --name staging-catalog -p 8081:8081 "$IMAGE"
+
+      - name: Smoke test deployed service
+        run: |
+          for i in $(seq 1 20); do
+            if curl -sf http://localhost:8081/api/v1/catalog/services | grep -q "CONSULTATION"; then
+              echo "Staging smoke test PASSED!"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Staging smoke test FAILED!"
+          docker logs staging-catalog
+          exit 1
+
+      - name: Cleanup staging container
+        if: always()
+        run: docker rm -f staging-catalog || true
