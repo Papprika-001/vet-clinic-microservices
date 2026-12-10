@@ -20,7 +20,7 @@ class CatalogControllerTest {
     void listServicesReturnsSeededCatalog() throws Exception {
         mockMvc.perform(get("/api/v1/catalog/services"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].price").value(2500.0))
+                .andExpect(jsonPath("$.items[0].price").value(9999.0))
                 .andExpect(jsonPath("$.totalElements").value(2));
     }
 

@@ -30,9 +30,6 @@ jobs:
       - name: Lint OpenAPI specs with Redocly CLI
         run: npx --yes @redocly/cli@latest lint api/*-service.yaml
 
-  # ============================================================================
-  # Этап 2: Сборка и тестирование всех 6 микросервисов (Matrix + кэш Maven)
-  # ============================================================================
   build-and-test:
     name: Build & Test (${{ matrix.service }})
     runs-on: ubuntu-latest
